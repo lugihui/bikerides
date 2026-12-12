@@ -1,3 +1,3 @@
 # Bikerides
 
-A simple toolto keep track of bikerides.
+A simple tool to keep track of bikerides.

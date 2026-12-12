@@ -1,0 +1,634 @@
+#include <stdio.h>
+#include <sqlite3.h>
+#include <string.h>
+
+/*
+TODO
+- [X] Datenbank initialisieren, vorerst nur eine Tabelle "rides"
+- [X] Logiken für:
+      - [X] Neuer Eintrag erstellen
+      - [X] Eintrag bearbeiten
+      - [X] Eintrag löschen
+      - [X] Einträge anzeigen
+- [X] Menu für die Auswahl dieser Logiken
+- [X] Angezeigte Einträge besser darstellen
+- [ ] Optionen für die Anzeige einer Auswahl an Einträgen, z.B.:
+      - [ ] Dauer zwischen X und Y
+      - [ ] ascent zwischen X und Y
+- [ ] Optionen für die Anzeige von Statistiken (z.B. gefahrene Km)
+- [ ] Option, Fahrten nach bestimmter Logik zu sortieren
+- [ ] Möglichkeit, Einträge in CSV-Datei zu exportieren bzw. aus CSV
+      einzulesen
+- [ ] Übertragung der Fähigkeiten in eine GUI. Entweder Raylib (scheint
+      einfacher, die GuiListView hat aber sehr beschränkte Möglichkeiten)
+      oder mit GTK (GtkColumnView bietet sehr viele Möglichkeiten für die
+      Sortierung, Auswahl etc., ist aber aufwändiger)
+*/
+
+
+// Datenstruktur für eine Fahrt
+struct Ride {
+  char date[25];
+  char route[250];
+  float distance;
+  int ascent;
+  int descent;
+  char time[15];
+};
+
+// Funktionsprototypen
+int insert_ride(sqlite3 *db);
+int update_ride(sqlite3 *db);
+int update_date(sqlite3 *db, int id);
+int update_route(sqlite3 *db, int id);
+int update_distance(sqlite3 *db, int id);
+int update_ascent(sqlite3 *db, int id);
+int update_descent(sqlite3 *db, int id);
+int update_time(sqlite3 *db, int id);
+int delete_ride(sqlite3 *db);
+int show_rides(sqlite3 *db);
+void clear_input_buffer(void);
+
+
+// Main
+// ----------------------------------------------------------------------
+
+int main(void)
+{
+  int rc = 0;                // return code
+  sqlite3 *db = NULL;        // Repräsentiert Verbindung Datenbank
+
+  // Open database connection
+  const char *db_file_name = "bikerides.db";
+  rc = sqlite3_open_v2(db_file_name,
+                       &db,
+                       SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+                       NULL);
+
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Can't open database: %s\n", sqlite3_errmsg(db));
+    goto cleanup;
+  }
+
+  // Create table "rides" if not exists
+  const char *sql_create = "CREATE TABLE IF NOT EXISTS rides ("
+                           "id INTEGER PRIMARY KEY,"
+                           "date TEXT,"
+                           "route TEXT NOT NULL,"
+                           "distance REAL,"
+                           "ascent INTEGER,"
+                           "descent INTEGER,"
+                           "time TEXT"
+                           ");";
+  char *create_table_err = NULL;
+  rc = sqlite3_exec(db, sql_create, 0, 0, &create_table_err);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Can't create table: %s\n", create_table_err);
+    sqlite3_free(create_table_err); // Sonst Memory-Leak
+    goto cleanup;
+  }
+
+  // Menu
+  // --------------------------------------------------------------------
+
+  char choice = '\0';
+
+  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("====         Welcome to Bikerides         ====\n");
+  printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+
+  do{
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [Q]uit\n");
+    printf("Enter your choice: ");
+    scanf("%c", &choice);
+    clear_input_buffer();
+
+    switch (choice) {
+      case 'N':
+        if (insert_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'n':
+        if (insert_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'U':
+        if (update_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'u':
+        if (update_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'D':
+        if (delete_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'd':
+        if (delete_ride(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'S':
+        if (show_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 's':
+        if (show_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'Q':
+        printf("\nGoodbye!\n");
+        break;
+      case 'q':
+        printf("\nGoodbye!\n");
+        break;
+      default:
+        printf("Not a valid choice.\n");
+    }
+  }while(choice != 'Q' && choice != 'q');
+
+cleanup:
+  if (db != NULL) {
+    sqlite3_close(db);
+  }
+
+  return rc == SQLITE_OK ? 0 : 1;
+}
+
+
+// ride einfügen
+//-----------------------------------------------------------------------
+
+int insert_ride(sqlite3 *db)
+{
+  // Get data from user
+  struct Ride r;
+
+  printf("Enter ride date (YYYY-MM-DD): ");
+  fgets(r.date, sizeof(r.date), stdin);
+  r.date[strcspn(r.date, "\n")] = '\0';
+
+  printf("Enter route: ");
+  fgets(r.route, sizeof(r.route), stdin);
+  r.route[strcspn(r.route, "\n")] = '\0';
+
+  printf("Enter distance in kilometers: ");
+  scanf("%f", &r.distance);
+  clear_input_buffer();
+
+  printf("Enter ascent in meters: ");
+  scanf(" %d", &r.ascent);
+  clear_input_buffer();
+
+  printf("Enter ascent in meters: ");
+  scanf(" %d", &r.descent);
+  clear_input_buffer();
+
+  printf("Enter ride time (HH:MM): ");
+  fgets(r.time, sizeof(r.time), stdin);
+  r.time[strcspn(r.time, "\n")] = '\0';
+
+  // Prepare INSERT statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_insert = "INSERT INTO rides"
+                          "(date,route,distance,ascent,descent,time)"
+                          "VALUES"
+                          "(?, ?, ?, ?, ?, ?);";
+  int rc = sqlite3_prepare_v2(db,sql_insert,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, r.date, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_text(stmt, 2, r.route, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_double(stmt, 3, r.distance) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 4, r.ascent) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 5, r.descent) != SQLITE_OK ||
+      sqlite3_bind_text(stmt, 6, r.time, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+    fprintf(stderr, "Bind INSERT failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute insert statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step INSERT failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "New ride inserted successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Fahrt bearbeiten
+//-----------------------------------------------------------------------
+
+int update_ride(sqlite3 *db){
+
+  int id = 0;
+  int choice;
+  int rc;
+
+  printf("Enter the id of the ride you want to update: ");
+  scanf("%d", &id);
+  clear_input_buffer();
+
+  printf("What do you want to update:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  switch (choice) {
+    case 1:
+      if (update_date(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 2:
+      if (update_route(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 3:
+      if (update_distance(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 4:
+      if (update_ascent(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 5:
+      if (update_descent(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 6:
+      if (update_time(db, id) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    default:
+      printf("Not a valid choice\n");
+  }
+  return SQLITE_OK;
+}
+
+// Datum bearbeiten
+//-----------------------------------------------------------------------
+
+int update_date(sqlite3 *db, int id)
+{
+  // Get new value from user
+  char new_value[25];
+  printf("Enter new ride date (YYYY-MM-DD): ");
+  fgets(new_value, sizeof(new_value), stdin);
+  new_value[strcspn(new_value, "\n")] = '\0';
+
+  // Prepare UPDATE date statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET date = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update date statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Date updated successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Route bearbeiten
+//-----------------------------------------------------------------------
+
+int update_route(sqlite3 *db, int id)
+{
+  // Get new value from user
+  char new_value[250];
+  printf("Enter new route: ");
+  fgets(new_value, sizeof(new_value), stdin);
+  new_value[strcspn(new_value, "\n")] = '\0';
+
+  // Prepare UPDATE route statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET route = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update date statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Route updated successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Distanz bearbeiten
+//-----------------------------------------------------------------------
+
+int update_distance(sqlite3 *db, int id)
+{
+  float new_value = 0.0f;
+  printf("Enter new distance in kilometers: ");
+  scanf("%f", &new_value);
+  clear_input_buffer();
+
+  // Prepare UPDATE distance statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET distance = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_double(stmt, 1, new_value) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update distance statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Distance updated successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Aufstieg bearbeiten
+//-----------------------------------------------------------------------
+
+int update_ascent(sqlite3 *db, int id)
+{
+  // Get data from user
+  int new_value = 0;
+  printf("Enter new ascent in meters: ");
+  scanf("%d", &new_value);
+  clear_input_buffer();
+
+  // Prepare UPDATE ascent statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET ascent = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_int(stmt, 1, new_value) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update ascent statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Ascent updated successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Abfahrt bearbeiten
+//-----------------------------------------------------------------------
+
+int update_descent(sqlite3 *db, int id)
+{
+  // Get data from user
+  int new_value = 0;
+  printf("Enter new descent in meters: ");
+  scanf("%d", &new_value);
+  clear_input_buffer();
+
+  // Prepare UPDATE ascent statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET descent = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_int(stmt, 1, new_value) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update descent statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Descent updated successfully\n");
+  return SQLITE_OK;
+}
+
+
+// Zeit bearbeiten
+//-----------------------------------------------------------------------
+
+int update_time(sqlite3 *db, int id)
+{
+  // Get new value from user
+  char new_value[15];
+  printf("Enter new time (HH:MM): ");
+  fgets(new_value, sizeof(new_value), stdin);
+  new_value[strcspn(new_value, "\n")] = '\0';
+
+  // Prepare UPDATE route statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_update = "UPDATE rides SET time = ? WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
+    fprintf(stderr, "Bind UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute update time statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Time updated successfully");
+  return SQLITE_OK;
+}
+
+// ride löschen
+//-----------------------------------------------------------------------
+
+int delete_ride(sqlite3 *db)
+{
+  // Get Data from User
+  int id = 0;
+  char choice;
+  printf("Enter the id of the ride to be deleted: ");
+  scanf("%d", &id);
+  clear_input_buffer();
+  printf("Do you really want to delete ride number %d?\nEnter [y]es or [n]o: ", id);
+  scanf("%c", &choice);
+  clear_input_buffer();
+  if (choice == 'n' || choice == 'N') {
+    printf("Deletion cancelled\n");
+    return SQLITE_OK;
+  }
+  if (choice != 'Y' && choice != 'y' && choice != 'n' && choice != 'N') {
+    printf("Not a valid option\n");
+    return SQLITE_OK;
+  }
+
+  // Prepare DELETE statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_delete = "DELETE FROM rides WHERE id = ?;";
+  int rc = sqlite3_prepare_v2(db,sql_delete,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare DELETE failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // bind DELETE parameter
+  rc = sqlite3_bind_int(stmt, 1, id);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Bind DELETE failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute DELETE statement
+  rc = sqlite3_step(stmt);
+  if (rc != SQLITE_DONE) {
+    fprintf(stderr, "Step DELETE failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return rc;
+  }
+
+  sqlite3_finalize(stmt);
+  fprintf(stdout, "Ride deleted successfully\n");
+  return SQLITE_OK;
+}
+
+
+// rides anzeigen
+//-----------------------------------------------------------------------
+
+int show_rides(sqlite3 *db)
+{
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_all = "SELECT * FROM rides;";
+  int rc = sqlite3_prepare_v2(db,sql_select_all,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT all rides failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+
+// Input Buffer säubern
+//-----------------------------------------------------------------------
+void clear_input_buffer(void)
+{
+  int c;
+  while ((c = getchar()) != '\n' && c != EOF);
+}

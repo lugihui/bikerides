@@ -2,8 +2,7 @@
 #include <sqlite3.h>
 #include <string.h>
 
-/*
-TODO
+/* TODO
 - [X] Datenbank initialisieren, vorerst nur eine Tabelle "rides"
 - [X] Logiken für:
       - [X] Neuer Eintrag erstellen
@@ -25,8 +24,7 @@ TODO
       Sortierung, Auswahl etc., ist aber aufwändiger)
 */
 
-
-// Datenstruktur für eine Fahrt
+// Struct Ride
 struct Ride {
   char date[25];
   char route[250];
@@ -36,7 +34,7 @@ struct Ride {
   char time[15];
 };
 
-// Funktionsprototypen
+// Function prototypes
 int insert_ride(sqlite3 *db);
 int update_ride(sqlite3 *db);
 int update_date(sqlite3 *db, int id);
@@ -155,6 +153,7 @@ int main(void)
     }
   }while(choice != 'Q' && choice != 'q');
 
+  // Cleanup
 cleanup:
   if (db != NULL) {
     sqlite3_close(db);
@@ -164,7 +163,7 @@ cleanup:
 }
 
 
-// ride einfügen
+// Insert ride
 //-----------------------------------------------------------------------
 
 int insert_ride(sqlite3 *db)
@@ -233,8 +232,7 @@ int insert_ride(sqlite3 *db)
   return SQLITE_OK;
 }
 
-
-// Fahrt bearbeiten
+// Update ride
 //-----------------------------------------------------------------------
 
 int update_ride(sqlite3 *db){
@@ -288,7 +286,7 @@ int update_ride(sqlite3 *db){
   return SQLITE_OK;
 }
 
-// Datum bearbeiten
+// Update date
 //-----------------------------------------------------------------------
 
 int update_date(sqlite3 *db, int id)
@@ -329,8 +327,7 @@ int update_date(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-
-// Route bearbeiten
+// Update route
 //-----------------------------------------------------------------------
 
 int update_route(sqlite3 *db, int id)
@@ -371,8 +368,7 @@ int update_route(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-
-// Distanz bearbeiten
+// Update distance
 //-----------------------------------------------------------------------
 
 int update_distance(sqlite3 *db, int id)
@@ -412,8 +408,7 @@ int update_distance(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-
-// Aufstieg bearbeiten
+// Update ascent
 //-----------------------------------------------------------------------
 
 int update_ascent(sqlite3 *db, int id)
@@ -454,8 +449,7 @@ int update_ascent(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-
-// Abfahrt bearbeiten
+// Update descent
 //-----------------------------------------------------------------------
 
 int update_descent(sqlite3 *db, int id)
@@ -496,8 +490,7 @@ int update_descent(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-
-// Zeit bearbeiten
+// Update ride time
 //-----------------------------------------------------------------------
 
 int update_time(sqlite3 *db, int id)
@@ -538,7 +531,7 @@ int update_time(sqlite3 *db, int id)
   return SQLITE_OK;
 }
 
-// ride löschen
+// Delete ride
 //-----------------------------------------------------------------------
 
 int delete_ride(sqlite3 *db)
@@ -591,8 +584,7 @@ int delete_ride(sqlite3 *db)
   return SQLITE_OK;
 }
 
-
-// rides anzeigen
+// Show ride
 //-----------------------------------------------------------------------
 
 int show_rides(sqlite3 *db)
@@ -624,8 +616,7 @@ int show_rides(sqlite3 *db)
   return SQLITE_OK;
 }
 
-
-// Input Buffer säubern
+// Clear input buffer
 //-----------------------------------------------------------------------
 void clear_input_buffer(void)
 {

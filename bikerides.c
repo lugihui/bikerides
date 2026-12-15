@@ -11,9 +11,11 @@
       - [X] Einträge anzeigen
 - [X] Menu für die Auswahl dieser Logiken
 - [X] Angezeigte Einträge besser darstellen
-- [ ] Optionen für die Anzeige einer Auswahl an Einträgen, z.B.:
+- [ ] Column time und date als Zahlen speichern statt als Text
+- [ ] Optionen für das Filtern von Einträgen, z.B.:
       - [ ] Dauer zwischen X und Y
       - [ ] ascent zwischen X und Y
+- [ ] Optionen für das Sortieren von Einträgen
 - [ ] Optionen für die Anzeige von Statistiken (z.B. gefahrene Km)
 - [ ] Option, Fahrten nach bestimmter Logik zu sortieren
 - [ ] Möglichkeit, Einträge in CSV-Datei zu exportieren bzw. aus CSV

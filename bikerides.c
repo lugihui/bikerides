@@ -11,10 +11,7 @@
       - [X] Einträge anzeigen
 - [X] Menu für die Auswahl dieser Logiken
 - [X] Angezeigte Einträge besser darstellen
-- [ ] Column time und date als Zahlen speichern statt als Text
-- [ ] Optionen für das Filtern von Einträgen, z.B.:
-      - [ ] Dauer zwischen X und Y
-      - [ ] ascent zwischen X und Y
+- [X] Optionen für das Filtern von Einträgen
 - [ ] Optionen für das Sortieren von Einträgen
 - [ ] Optionen für die Anzeige von Statistiken (z.B. gefahrene Km)
 - [ ] Option, Fahrten nach bestimmter Logik zu sortieren
@@ -47,6 +44,13 @@ int update_descent(sqlite3 *db, int id);
 int update_time(sqlite3 *db, int id);
 int delete_ride(sqlite3 *db);
 int show_rides(sqlite3 *db);
+int filter_rides(sqlite3 *db);
+int filter_by_date(sqlite3 *db);
+int filter_by_route(sqlite3 *db);
+int filter_by_distance(sqlite3 *db);
+int filter_by_ascent(sqlite3 *db);
+int filter_by_descent(sqlite3 *db);
+int filter_by_time(sqlite3 *db);
 void clear_input_buffer(void);
 
 
@@ -93,12 +97,12 @@ int main(void)
 
   char choice = '\0';
 
-  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-  printf("====         Welcome to Bikerides         ====\n");
-  printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("=========         Welcome to Bikerides         =========\n");
+  printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [Q]uit\n");
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [Q]uit | [F]ilter\n");
     printf("Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
@@ -141,6 +145,16 @@ int main(void)
         break;
       case 's':
         if (show_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'F':
+        if (filter_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'f':
+        if (filter_rides(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
@@ -617,6 +631,364 @@ int show_rides(sqlite3 *db)
   sqlite3_finalize(stmt);
   return SQLITE_OK;
 }
+
+// Filter rides
+//-----------------------------------------------------------------------
+
+int filter_rides(sqlite3 *db)
+{
+  // Get data from user
+  int choice;
+
+  printf("Which filter would you like to use:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  switch (choice) {
+    case 1:
+      if (filter_by_date(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 2:
+      if (filter_by_route(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 3:
+      if (filter_by_distance(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 4:
+      if (filter_by_ascent(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 5:
+      if (filter_by_descent(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 6:
+      if (filter_by_time(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    default:
+      printf("Not a valid choice\n");
+  }
+  return SQLITE_OK;
+}
+
+// Filter by date
+//-----------------------------------------------------------------------
+
+int filter_by_date(sqlite3 *db)
+{
+  // Get data from user
+  char date_min[15];
+  char date_max[15];
+  printf("Enter the date minimum (YYYY:HH:MM): ");
+  fgets(date_min, sizeof(date_min), stdin);
+  date_min[strcspn(date_min, "\n")] = '\0';
+  printf("Enter the date maximum (YYYY:HH:MM): ");
+  fgets(date_max, sizeof(date_max), stdin);
+  date_max[strcspn(date_max, "\n")] = '\0';
+
+  // Prepare SELECT with filter date statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_date = "SELECT * FROM rides WHERE date > ? AND date < ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_date,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, date_min, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_text(stmt, 2, date_max, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter time statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+
+// Filter by route
+//-----------------------------------------------------------------------
+
+int filter_by_route(sqlite3 *db)
+{
+  // Get data from user
+  char route_contains[240];
+  printf("Enter part of the route (with %% as placeholder): ");
+  fgets(route_contains, sizeof(route_contains), stdin);
+  route_contains[strcspn(route_contains, "\n")] = '\0';
+
+  // Prepare SELECT with filter route statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_route = "SELECT * FROM rides WHERE route LIKE ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_route,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, route_contains, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter route statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Filter by distance
+//-----------------------------------------------------------------------
+
+int filter_by_distance(sqlite3 *db)
+{
+  // Get data from user
+  float distance_min = 0.0f;
+  float distance_max = 0.0f;
+  printf("Enter the distance minimum in km: ");
+  scanf(" %f", &distance_min);
+  clear_input_buffer();
+  printf("Enter the distance maximum in km: ");
+  scanf(" %f", &distance_max);
+  clear_input_buffer();
+
+  // Prepare SELECT with filter distance statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_distance = "SELECT * FROM rides WHERE distance > ? AND distance < ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_distance,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_double(stmt, 1, distance_min) != SQLITE_OK ||
+      sqlite3_bind_double(stmt, 2, distance_max) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter distance statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Filter by ascent
+//-----------------------------------------------------------------------
+
+int filter_by_ascent(sqlite3 *db)
+{
+  // Get data from user
+  int ascent_min = 0;
+  int ascent_max = 0;
+  printf("Enter the ascent minimum in km: ");
+  scanf(" %d", &ascent_min);
+  clear_input_buffer();
+  printf("Enter the ascent maximum in km: ");
+  scanf(" %d", &ascent_max);
+  clear_input_buffer();
+
+  // Prepare SELECT with filter ascent statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_ascent = "SELECT * FROM rides WHERE ascent > ? AND ascent < ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_ascent,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_int(stmt, 1, ascent_min) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, ascent_max) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter ascent statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Filter by descent
+//-----------------------------------------------------------------------
+
+int filter_by_descent(sqlite3 *db)
+{
+  // Get data from user
+  int descent_min = 0;
+  int descent_max = 0;
+  printf("Enter the ascent minimum in km: ");
+  scanf(" %d", &descent_min);
+  clear_input_buffer();
+  printf("Enter the ascent maximum in km: ");
+  scanf(" %d", &descent_max);
+  clear_input_buffer();
+
+  // Prepare SELECT with filter descent statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_descent = "SELECT * FROM rides WHERE descent > ? AND descent < ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_descent,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_int(stmt, 1, descent_min) != SQLITE_OK ||
+      sqlite3_bind_int(stmt, 2, descent_max) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter ascent statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Filter by time
+//-----------------------------------------------------------------------
+
+int filter_by_time(sqlite3 *db)
+{
+  // Get data from user
+  char time_min[15];
+  char time_max[15];
+  printf("Enter the time minimum (HH:MM): ");
+  fgets(time_min, sizeof(time_min), stdin);
+  time_min[strcspn(time_min, "\n")] = '\0';
+  printf("Enter the time maximum (HH:MM): ");
+  fgets(time_max, sizeof(time_max), stdin);
+  time_max[strcspn(time_max, "\n")] = '\0';
+
+  // Prepare SELECT with filter time statement
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_filter_time = "SELECT * FROM rides WHERE time > ? AND time < ?;";
+  int rc = sqlite3_prepare_v2(db,sql_select_filter_time,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  // Bind parameters
+  if (sqlite3_bind_text(stmt, 1, time_min, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+      sqlite3_bind_text(stmt, 2, time_max, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+    fprintf(stderr, "Bind SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
+    sqlite3_finalize(stmt);
+    return SQLITE_ERROR;
+  }
+
+  // Execute SELECT with filter time statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
 
 // Clear input buffer
 //-----------------------------------------------------------------------

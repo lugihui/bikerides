@@ -12,7 +12,7 @@
 - [X] Menu für die Auswahl dieser Logiken
 - [X] Angezeigte Einträge besser darstellen
 - [X] Optionen für das Filtern von Einträgen
-- [ ] Optionen für das Sortieren von Einträgen
+- [X] Optionen für das Sortieren von Einträgen
 - [ ] Optionen für die Anzeige von Statistiken (z.B. gefahrene Km)
 - [ ] Option, Fahrten nach bestimmter Logik zu sortieren
 - [ ] Möglichkeit, Einträge in CSV-Datei zu exportieren bzw. aus CSV
@@ -51,6 +51,13 @@ int filter_by_distance(sqlite3 *db);
 int filter_by_ascent(sqlite3 *db);
 int filter_by_descent(sqlite3 *db);
 int filter_by_time(sqlite3 *db);
+int order_rides(sqlite3 *db);
+int order_by_date(sqlite3 *db);
+int order_by_route(sqlite3 *db);
+int order_by_distance(sqlite3 *db);
+int order_by_ascent(sqlite3 *db);
+int order_by_descent(sqlite3 *db);
+int order_by_time(sqlite3 *db);
 void clear_input_buffer(void);
 
 
@@ -102,7 +109,7 @@ int main(void)
   printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [Q]uit | [F]ilter\n");
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [Q]uit\n");
     printf("Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
@@ -155,6 +162,16 @@ int main(void)
         break;
       case 'f':
         if (filter_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'O':
+        if (order_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'o':
+        if (order_rides(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
@@ -989,6 +1006,363 @@ int filter_by_time(sqlite3 *db)
   return SQLITE_OK;
 }
 
+// Order rides
+//-----------------------------------------------------------------------
+
+int order_rides(sqlite3 *db)
+{
+  // Get data from user
+  int choice;
+  printf("Would you like to order the rides by:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time?\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  switch (choice) {
+    case 1:
+      if (order_by_date(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 2:
+      if (order_by_route(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 3:
+      if (order_by_distance(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 4:
+      if (order_by_ascent(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 5:
+      if (order_by_descent(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    case 6:
+      if (order_by_time(db) != SQLITE_OK) {
+        return SQLITE_ERROR;
+      }
+      break;
+    default:
+      printf("Not a valid choice\n");
+  }
+  return SQLITE_OK;
+}
+
+
+// Order by date
+//-----------------------------------------------------------------------
+
+int order_by_date(sqlite3 *db)
+{
+  int choice;
+  printf("1: oldest first, 2: newest first?\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 1) {
+    const char *sql_select_order_by_date = "SELECT * FROM rides ORDER BY date ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_date,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY date ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 2) {
+    const char *sql_select_order_by_date = "SELECT * FROM rides ORDER BY date DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_date,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY date DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by date statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Order by route
+//-----------------------------------------------------------------------
+
+int order_by_route(sqlite3 *db)
+{
+  int choice;
+  printf("a: A-Z, z: Z-A\n");
+  scanf("%c", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 'a' || choice == 'A') {
+    const char *sql_select_order_by_route = "SELECT * FROM rides ORDER BY route ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_route,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY route ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 'z' || choice == 'Z') {
+    const char *sql_select_order_by_route = "SELECT * FROM rides ORDER BY route DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_route,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY route DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by route statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Order by distance
+//-----------------------------------------------------------------------
+
+int order_by_distance(sqlite3 *db)
+{
+  int choice;
+  printf("1: shortest first, 2: longest first\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 1) {
+    const char *sql_select_order_by_distance = "SELECT * FROM rides ORDER BY distance ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_distance,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY distance ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 2) {
+    const char *sql_select_order_by_distance = "SELECT * FROM rides ORDER BY distance DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_distance,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY distance DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by distance statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+// Order by ascent
+//-----------------------------------------------------------------------
+
+int order_by_ascent(sqlite3 *db)
+{
+  int choice;
+  printf("1: shortest first, 2: longest first\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 1) {
+    const char *sql_select_order_by_ascent = "SELECT * FROM rides ORDER BY ascent ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_ascent,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY ascent ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 2) {
+    const char *sql_select_order_by_ascent = "SELECT * FROM rides ORDER BY ascent DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_ascent,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY ascent DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by ascent statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+
+// Order by descent
+//-----------------------------------------------------------------------
+
+int order_by_descent(sqlite3 *db)
+{
+  int choice;
+  printf("1: shortest first, 2: longest first\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 1) {
+    const char *sql_select_order_by_descent = "SELECT * FROM rides ORDER BY descent ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_descent,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY descent ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 2) {
+    const char *sql_select_order_by_descent = "SELECT * FROM rides ORDER BY descent DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_descent,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY descent DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by descent statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+}
+
+
+// Order by time
+//-----------------------------------------------------------------------
+
+int order_by_time(sqlite3 *db)
+{
+  int choice;
+  printf("1: shortest first, 2: longest first\n");
+  scanf("%d", &choice);
+  clear_input_buffer();
+
+  sqlite3_stmt *stmt = NULL;
+  if (choice == 1) {
+    const char *sql_select_order_by_time = "SELECT * FROM rides ORDER BY time ASC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_time,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY time ASC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else if (choice == 2) {
+    const char *sql_select_order_by_time = "SELECT * FROM rides ORDER BY time DESC;";
+    int rc = sqlite3_prepare_v2(db,sql_select_order_by_time,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare SELECT with ORDER BY time DESC failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+  }
+  else {
+    printf("Not a valid choice\n");
+  }
+
+  // Execute SELECT with order by time statement
+  printf("\n");
+  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+           sqlite3_column_int(stmt, 0),
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("\n");
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
+
+}
 
 // Clear input buffer
 //-----------------------------------------------------------------------

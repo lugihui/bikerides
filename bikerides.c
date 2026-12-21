@@ -13,8 +13,7 @@
 - [X] Angezeigte Einträge besser darstellen
 - [X] Optionen für das Filtern von Einträgen
 - [X] Optionen für das Sortieren von Einträgen
-- [ ] Optionen für die Anzeige von Statistiken (z.B. gefahrene Km)
-- [ ] Option, Fahrten nach bestimmter Logik zu sortieren
+- [X] Optionen für die Anzeige von Statistiken (Distanz, Aufstieg, Abfahrt)
 - [ ] Möglichkeit, Einträge in CSV-Datei zu exportieren bzw. aus CSV
       einzulesen
 - [ ] Übertragung der Fähigkeiten in eine GUI. Entweder Raylib (scheint
@@ -58,6 +57,7 @@ int order_by_distance(sqlite3 *db);
 int order_by_ascent(sqlite3 *db);
 int order_by_descent(sqlite3 *db);
 int order_by_time(sqlite3 *db);
+int stats(sqlite3 *db);
 void clear_input_buffer(void);
 
 
@@ -104,12 +104,12 @@ int main(void)
 
   char choice = '\0';
 
-  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-  printf("=========         Welcome to Bikerides         =========\n");
-  printf("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf(  "====================               Welcome to Bikerides                ====================\n");
+  printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [Q]uit\n");
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [Q]uit\n");
     printf("Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
@@ -172,6 +172,16 @@ int main(void)
         break;
       case 'o':
         if (order_rides(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'A':
+        if (stats(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'a':
+        if (stats(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
@@ -1362,6 +1372,40 @@ int order_by_time(sqlite3 *db)
   sqlite3_finalize(stmt);
   return SQLITE_OK;
 
+}
+
+
+// Analytics -> Stats
+//-----------------------------------------------------------------------
+int stats(sqlite3 *db)
+{
+  float total_distance = 0.0f;
+  int total_ascent = 0;
+  int total_descent = 0;
+
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_stats = "SELECT "
+                          "COALESCE(SUM(distance), 0), "
+                          "COALESCE(SUM(ascent), 0), "
+                          "COALESCE(SUM(descent), 0) "
+                          "FROM rides;";
+  int rc = sqlite3_prepare_v2(db,sql_stats,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT SUM failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    total_distance = sqlite3_column_double(stmt, 0);
+    total_ascent = sqlite3_column_int(stmt, 1);
+    total_descent = sqlite3_column_int(stmt, 2);
+  }
+  printf("\n");
+  printf("    Total distance: \t%.1f kilometers\n", total_distance);
+  printf("    Total ascent: \t%d meters\n", total_ascent);
+  printf("    Total descent: \t%d meters\n", total_ascent);
+  sqlite3_finalize(stmt);
+  return SQLITE_OK;
 }
 
 // Clear input buffer

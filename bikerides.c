@@ -1403,7 +1403,7 @@ int stats(sqlite3 *db)
   printf("\n");
   printf("    Total distance: \t%.1f kilometers\n", total_distance);
   printf("    Total ascent: \t%d meters\n", total_ascent);
-  printf("    Total descent: \t%d meters\n", total_ascent);
+  printf("    Total descent: \t%d meters\n", total_descent);
   sqlite3_finalize(stmt);
   return SQLITE_OK;
 }

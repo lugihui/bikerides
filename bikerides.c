@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <sqlite3.h>
 #include <string.h>
 
@@ -58,6 +59,7 @@ int order_by_ascent(sqlite3 *db);
 int order_by_descent(sqlite3 *db);
 int order_by_time(sqlite3 *db);
 int stats(sqlite3 *db);
+int import(void);
 void clear_input_buffer(void);
 
 
@@ -109,7 +111,7 @@ int main(void)
   printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [Q]uit\n");
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [Q]uit\n");
     printf("Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
@@ -182,6 +184,16 @@ int main(void)
         break;
       case 'a':
         if (stats(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'I':
+        if (import() != 0) {
+          goto cleanup;
+        }
+        break;
+      case 'i':
+        if (import() != 0) {
           goto cleanup;
         }
         break;
@@ -1407,6 +1419,37 @@ int stats(sqlite3 *db)
   sqlite3_finalize(stmt);
   return SQLITE_OK;
 }
+
+// Import Data from CSV
+//-----------------------------------------------------------------------
+int import(void)
+{
+  char filename[256];
+  printf("Enter filename: " );
+  fgets(filename, sizeof(filename), stdin);
+  filename[strcspn(filename, "\n")] = '\0';
+
+  FILE *pFile;
+  pFile = fopen(filename, "r");
+  if (pFile == NULL) {
+    fprintf(stderr, "Could not open file");
+  }
+
+  int lines_in_file = 0;
+  char c = '\0';
+
+  do {
+    c = fgetc(pFile);
+    if (c == '\n') {
+      lines_in_file++;
+    }
+  } while (c != EOF);
+
+  printf("The file contains %d lines", lines_in_file);
+
+  return 0;
+}
+
 
 // Clear input buffer
 //-----------------------------------------------------------------------

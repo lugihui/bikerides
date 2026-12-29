@@ -15,8 +15,9 @@
 - [X] Optionen für das Filtern von Einträgen
 - [X] Optionen für das Sortieren von Einträgen
 - [X] Optionen für die Anzeige von Statistiken (Distanz, Aufstieg, Abfahrt)
-- [ ] Möglichkeit, Einträge in CSV-Datei zu exportieren bzw. aus CSV
-      einzulesen
+- [ ] Einträge aus CSV-Datei importieren
+      - [ ] so umbauen, dass es mit leeren Werten umgehen kann 
+- [ ] Einträge in CSV-Datei exportieren
 - [ ] Übertragung der Fähigkeiten in eine GUI. Entweder Raylib (scheint
       einfacher, die GuiListView hat aber sehr beschränkte Möglichkeiten)
       oder mit GTK (GtkColumnView bietet sehr viele Möglichkeiten für die
@@ -1424,28 +1425,94 @@ int stats(sqlite3 *db)
 //-----------------------------------------------------------------------
 int import(void)
 {
+  // Get filename
   char filename[256];
   printf("Enter filename: " );
   fgets(filename, sizeof(filename), stdin);
   filename[strcspn(filename, "\n")] = '\0';
 
+  // open file
   FILE *pFile;
   pFile = fopen(filename, "r");
   if (pFile == NULL) {
-    fprintf(stderr, "Could not open file");
+    fprintf(stderr, "Could not open file\n");
+    return 1;
   }
 
-  int lines_in_file = 0;
+  // analyse file: how many entries?
+  int entries = 0;
   char c = '\0';
 
   do {
     c = fgetc(pFile);
     if (c == '\n') {
-      lines_in_file++;
+      entries++;
     }
   } while (c != EOF);
 
-  printf("The file contains %d lines", lines_in_file);
+  printf("The file contains %d lines\n", entries);
+
+  // Reset the file pointer back to the beginning
+  rewind(pFile);
+
+  // allocate memory for number of entries
+  struct Ride *rides = malloc(entries * sizeof(struct Ride));
+  if (rides == NULL) {
+    printf("Memory allocation during import failed!\n");
+    fclose(pFile);
+    return 1;
+  }
+
+  // Read into array of struct
+  int read = 0;
+  int record = 0;
+
+  while (!feof(pFile) && record < entries) {
+    read = fscanf(pFile,
+                  "%24[^,],%249[^,],%f,%d,%d,%14[^\n]",
+                  rides[record].date,
+                  rides[record].route,
+                  &rides[record].distance,
+                  &rides[record].ascent,
+                  &rides[record].descent,
+                  rides[record].time);
+
+    if (read == 6) {
+      record++;
+    }
+    else if (!feof(pFile)) {
+      fprintf(stderr, "Format error in CSV-File %s in line %d\n", filename, record+1);
+      free(rides);
+      rides = NULL;
+      fclose(pFile);
+      return 1;
+    }
+
+    if (ferror(pFile)) {
+      fprintf(stderr, "Error reading CSV-File %s", filename);
+      free(rides);
+      rides = NULL;
+      fclose(pFile);
+      return 1;
+    }
+  }
+
+  fclose(pFile);
+
+  printf("\n");
+  for (int i = 0; i < record; i++) {
+    printf("%s,%s,%f,%d,%d,%s",
+           rides[i].date,
+           rides[i].route,
+           rides[i].distance,
+           rides[i].ascent,
+           rides[i].descent,
+           rides[i].time);
+  }
+  printf("\n");
+
+  free(rides);
+  rides = NULL;
 
   return 0;
 }

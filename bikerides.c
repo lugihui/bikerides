@@ -61,6 +61,7 @@ int order_by_descent(sqlite3 *db);
 int order_by_time(sqlite3 *db);
 int stats(sqlite3 *db);
 int import(void);
+char *next_field(char **str);
 void clear_input_buffer(void);
 
 
@@ -1422,14 +1423,14 @@ int stats(sqlite3 *db)
 }
 
 // Import Data from CSV
-//-----------------------------------------------------------------------
+//----------------------------------------------------------------------
 int import(void)
 {
   // Get filename
   char filename[256];
   printf("Enter filename: " );
   fgets(filename, sizeof(filename), stdin);
-  filename[strcspn(filename, "\n")] = '\0';
+  filename[strcspn(filename, "\r\n")] = '\0';
 
   // open file
   FILE *pFile;
@@ -1439,69 +1440,59 @@ int import(void)
     return 1;
   }
 
-  // analyse file: how many entries?
-  int entries = 0;
-  char c = '\0';
-
-  do {
-    c = fgetc(pFile);
-    if (c == '\n') {
-      entries++;
-    }
-  } while (c != EOF);
-
-  printf("The file contains %d lines\n", entries);
-
-  // Reset the file pointer back to the beginning
-  rewind(pFile);
-
-  // allocate memory for number of entries
-  struct Ride *rides = malloc(entries * sizeof(struct Ride));
+  // allocate memory for initial 10 entries
+  size_t capacity = 10;
+  size_t record = 0;
+  struct Ride *rides = malloc(capacity * sizeof(struct Ride));
   if (rides == NULL) {
-    printf("Memory allocation during import failed!\n");
+    printf("Initial memory allocation during import failed!\n");
     fclose(pFile);
     return 1;
   }
 
-  // Read into array of struct
-  int read = 0;
-  int record = 0;
+  // Read line
+  char line[512];
 
-  while (!feof(pFile) && record < entries) {
-    read = fscanf(pFile,
-                  "%24[^,],%249[^,],%f,%d,%d,%14[^\n]",
-                  rides[record].date,
-                  rides[record].route,
-                  &rides[record].distance,
-                  &rides[record].ascent,
-                  &rides[record].descent,
-                  rides[record].time);
+  while (fgets(line, sizeof(line), pFile) != NULL) {
+    line[strcspn(line, "\r\n")] = '\0';
 
-    if (read == 6) {
-      record++;
-    }
-    else if (!feof(pFile)) {
-      fprintf(stderr, "Format error in CSV-File %s in line %d\n", filename, record+1);
-      free(rides);
-      rides = NULL;
-      fclose(pFile);
-      return 1;
+    // skip empty lines
+    if (line[0] == '\0') continue;
+
+    // Increase capacity when needed
+    if (record == capacity) {
+      capacity *=2;
+      struct Ride *temp = realloc(rides, capacity *sizeof(struct Ride));
+
+      if (temp == NULL) {
+        free(rides);
+        rides = NULL;
+        fclose(pFile);
+        return 1;
+      }
+      rides = temp;
     }
 
-    if (ferror(pFile)) {
-      fprintf(stderr, "Error reading CSV-File %s", filename);
-      free(rides);
-      rides = NULL;
-      fclose(pFile);
-      return 1;
-    }
+    char *cursor = line;
+
+    snprintf(rides[record].date, sizeof(rides[record].date), "%s", next_field(&cursor));
+    snprintf(rides[record].route, sizeof(rides[record].route), "%s", next_field(&cursor));
+    char *dist_str = next_field(&cursor);
+    rides[record].distance = (dist_str[0] != '\0') ? strtof(dist_str, NULL) : 0.0f;
+    char *asc_str = next_field(&cursor);
+    rides[record].ascent = (asc_str[0] != '\0') ? strtol(asc_str, NULL, 10) : 0;
+    char *desc_str = next_field(&cursor);
+    rides[record].descent = (desc_str[0] != '\0') ? strtol(desc_str, NULL, 10) : 0;
+    snprintf(rides[record].time, sizeof(rides[record].time), "%s", next_field(&cursor));
+
+    record++;
   }
 
   fclose(pFile);
 
   printf("\n");
-  for (int i = 0; i < record; i++) {
-    printf("%s,%s,%f,%d,%d,%s",
+  for (size_t i = 0; i < record; i++) {
+    printf("%s,%s,%f,%d,%d,%s\n",
            rides[i].date,
            rides[i].route,
            rides[i].distance,
@@ -1518,8 +1509,28 @@ int import(void)
 }
 
 
+// Get next field when reading a line of the CSV-file
+// ---------------------------------------------------------------------
+char *next_field(char **str)
+{
+  if (*str == NULL) {
+    return "";
+  }
+  char *start = *str;
+  char *comma = strchr(start, ',');
+  if (comma != NULL) {
+    *comma = '\0';
+    *str = comma + 1;
+  }
+  else {
+    *str = NULL;
+  }
+  return start;
+}
+
+
 // Clear input buffer
-//-----------------------------------------------------------------------
+//----------------------------------------------------------------------
 void clear_input_buffer(void)
 {
   int c;

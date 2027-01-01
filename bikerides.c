@@ -3,20 +3,21 @@
 #include <sqlite3.h>
 #include <string.h>
 
-/* TODO
-- [X] Datenbank initialisieren, vorerst nur eine Tabelle "rides"
+/* OVERVIEW
+- [X] Datenbank mit Tabelle "rides" initialisieren
 - [X] Logiken für:
       - [X] Neuer Eintrag erstellen
       - [X] Eintrag bearbeiten
       - [X] Eintrag löschen
       - [X] Einträge anzeigen
 - [X] Menu für die Auswahl dieser Logiken
-- [X] Angezeigte Einträge besser darstellen
 - [X] Optionen für das Filtern von Einträgen
 - [X] Optionen für das Sortieren von Einträgen
-- [X] Optionen für die Anzeige von Statistiken (Distanz, Aufstieg, Abfahrt)
+- [X] Anzeige einer Statistik (Distanz, Aufstieg, Abfahrt)
 - [X] Einträge aus CSV-Datei importieren
-- [ ] Einträge in CSV-Datei exportieren
+- [X] Einträge in CSV-Datei exportieren
+
+TODO
 - [ ] Übertragung der Fähigkeiten in eine GUI. Entweder Raylib (scheint
       einfacher, die GuiListView hat aber sehr beschränkte Möglichkeiten)
       oder mit GTK (GtkColumnView bietet sehr viele Möglichkeiten für die
@@ -60,6 +61,7 @@ int order_by_descent(sqlite3 *db);
 int order_by_time(sqlite3 *db);
 int stats(sqlite3 *db);
 int import(sqlite3 *db);
+int export(sqlite3 *db);
 char *next_field(char **str);
 void clear_input_buffer(void);
 
@@ -112,7 +114,7 @@ int main(void)
   printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [Q]uit\n");
+    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [E]xport | [Q]uit\n");
     printf("Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
@@ -195,6 +197,16 @@ int main(void)
         break;
       case 'i':
         if (import(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'E':
+        if (export(db) != SQLITE_OK) {
+          goto cleanup;
+        }
+        break;
+      case 'e':
+        if (export(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
@@ -1533,6 +1545,48 @@ int import(sqlite3 *db)
   rides = NULL;
   return SQLITE_OK;
 }
+
+int export(sqlite3 *db)
+{
+  // Get filename
+  char filename[256];
+  printf("Enter filename: " );
+  fgets(filename, sizeof(filename), stdin);
+  filename[strcspn(filename, "\r\n")] = '\0';
+
+  // open file
+  FILE *pFile;
+  pFile = fopen(filename, "w");
+  if (pFile == NULL) {
+    fprintf(stderr, "Could not open file\n");
+    return 1;
+  }
+
+  sqlite3_stmt *stmt = NULL;
+  const char *sql_select_all = "SELECT * FROM rides;";
+  int rc = sqlite3_prepare_v2(db,sql_select_all,-1,&stmt,0);
+  if (rc != SQLITE_OK) {
+    fprintf(stderr, "Prepare SELECT all rides failed: %s\n", sqlite3_errmsg(db));
+    return rc;
+  }
+
+  while (sqlite3_step(stmt) == SQLITE_ROW) {
+    fprintf(pFile,
+           "%s,%s,%.1f,%d,%d,%s\n",
+           sqlite3_column_text(stmt, 1),
+           sqlite3_column_text(stmt, 2),
+           sqlite3_column_double(stmt, 3),
+           sqlite3_column_int(stmt, 4),
+           sqlite3_column_int(stmt, 5),
+           sqlite3_column_text(stmt, 6)
+           );
+  }
+  printf("Rides exported to file successfully");
+  sqlite3_finalize(stmt);
+  fclose(pFile);
+  return SQLITE_OK;
+}
+
 
 // Get next field when reading a line of the CSV-file
 // ---------------------------------------------------------------------

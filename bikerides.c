@@ -15,8 +15,7 @@
 - [X] Optionen für das Filtern von Einträgen
 - [X] Optionen für das Sortieren von Einträgen
 - [X] Optionen für die Anzeige von Statistiken (Distanz, Aufstieg, Abfahrt)
-- [ ] Einträge aus CSV-Datei importieren
-      - [ ] so umbauen, dass es mit leeren Werten umgehen kann 
+- [X] Einträge aus CSV-Datei importieren
 - [ ] Einträge in CSV-Datei exportieren
 - [ ] Übertragung der Fähigkeiten in eine GUI. Entweder Raylib (scheint
       einfacher, die GuiListView hat aber sehr beschränkte Möglichkeiten)
@@ -60,7 +59,7 @@ int order_by_ascent(sqlite3 *db);
 int order_by_descent(sqlite3 *db);
 int order_by_time(sqlite3 *db);
 int stats(sqlite3 *db);
-int import(void);
+int import(sqlite3 *db);
 char *next_field(char **str);
 void clear_input_buffer(void);
 
@@ -108,9 +107,9 @@ int main(void)
 
   char choice = '\0';
 
-  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-  printf(  "====================               Welcome to Bikerides                ====================\n");
-  printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf(  "==============================                  Welcome to Bikerides                  ==============================\n");
+  printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
     printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [Q]uit\n");
@@ -190,12 +189,12 @@ int main(void)
         }
         break;
       case 'I':
-        if (import() != 0) {
+        if (import(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
       case 'i':
-        if (import() != 0) {
+        if (import(db) != SQLITE_OK) {
           goto cleanup;
         }
         break;
@@ -655,10 +654,10 @@ int show_rides(sqlite3 *db)
   }
 
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -756,10 +755,10 @@ int filter_by_date(sqlite3 *db)
 
   // Execute SELECT with filter time statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -804,10 +803,10 @@ int filter_by_route(sqlite3 *db)
 
   // Execute SELECT with filter route statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -856,10 +855,10 @@ int filter_by_distance(sqlite3 *db)
 
   // Execute SELECT with filter distance statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -908,10 +907,10 @@ int filter_by_ascent(sqlite3 *db)
 
   // Execute SELECT with filter ascent statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -960,10 +959,10 @@ int filter_by_descent(sqlite3 *db)
 
   // Execute SELECT with filter ascent statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1012,10 +1011,10 @@ int filter_by_time(sqlite3 *db)
 
   // Execute SELECT with filter time statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1112,10 +1111,10 @@ int order_by_date(sqlite3 *db)
 
   // Execute SELECT with order by date statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1163,10 +1162,10 @@ int order_by_route(sqlite3 *db)
 
   // Execute SELECT with order by route statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1214,10 +1213,10 @@ int order_by_distance(sqlite3 *db)
 
   // Execute SELECT with order by distance statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1265,10 +1264,10 @@ int order_by_ascent(sqlite3 *db)
 
   // Execute SELECT with order by ascent statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1317,10 +1316,10 @@ int order_by_descent(sqlite3 *db)
 
   // Execute SELECT with order by descent statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1369,10 +1368,10 @@ int order_by_time(sqlite3 *db)
 
   // Execute SELECT with order by time statement
   printf("\n");
-  printf("%3s | %-10s | %-40s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ---------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-40s | %6.1f | %4d | %4d | %5s\n",
+    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1424,7 +1423,7 @@ int stats(sqlite3 *db)
 
 // Import Data from CSV
 //----------------------------------------------------------------------
-int import(void)
+int import(sqlite3 *db)
 {
   // Get filename
   char filename[256];
@@ -1490,24 +1489,50 @@ int import(void)
 
   fclose(pFile);
 
-  printf("\n");
-  for (size_t i = 0; i < record; i++) {
-    printf("%s,%s,%f,%d,%d,%s\n",
-           rides[i].date,
-           rides[i].route,
-           rides[i].distance,
-           rides[i].ascent,
-           rides[i].descent,
-           rides[i].time);
-  }
-  printf("\n");
+  // Insert data read from file into database
+  // ----------------------------------------
 
+  for (int i = 0; i < record; i++) {
+  // Prepare INSERT statement
+    sqlite3_stmt *stmt = NULL;
+    const char *sql_insert = "INSERT INTO rides"
+                            "(date,route,distance,ascent,descent,time)"
+                            "VALUES"
+                            "(?, ?, ?, ?, ?, ?);";
+    int rc = sqlite3_prepare_v2(db,sql_insert,-1,&stmt,0);
+    if (rc != SQLITE_OK) {
+      fprintf(stderr, "Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
+      return rc;
+    }
+
+    // Bind parameters
+      if (sqlite3_bind_text(stmt, 1, rides[i].date, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        sqlite3_bind_text(stmt, 2, rides[i].route, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
+        sqlite3_bind_double(stmt, 3, rides[i].distance) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 4, rides[i].ascent) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 5, rides[i].descent) != SQLITE_OK ||
+        sqlite3_bind_text(stmt, 6, rides[i].time, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
+      fprintf(stderr, "Bind INSERT failed: %s\n", sqlite3_errmsg(db));
+      sqlite3_finalize(stmt);
+      return SQLITE_ERROR;
+    }
+
+    // Execute insert statement
+    rc = sqlite3_step(stmt);
+    if (rc != SQLITE_DONE) {
+      fprintf(stderr, "Step INSERT failed: %s\n", sqlite3_errmsg(db));
+      sqlite3_finalize(stmt);
+      return rc;
+    }
+
+    sqlite3_finalize(stmt);
+  }
+
+  fprintf(stdout, "New rides inserted successfully\n");
   free(rides);
   rides = NULL;
-
-  return 0;
+  return SQLITE_OK;
 }
-
 
 // Get next field when reading a line of the CSV-file
 // ---------------------------------------------------------------------

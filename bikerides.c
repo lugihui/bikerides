@@ -1,4 +1,4 @@
-#include <stdio.h>
+# include <stdio.h>
 #include <stdlib.h>
 #include <sqlite3.h>
 #include <string.h>
@@ -666,10 +666,10 @@ int show_rides(sqlite3 *db)
   }
 
   printf("\n");
-  printf("%3s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
-  printf(" -- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
+  printf("%6s | %-10s | %-65s | %-6s | %-4s | %-4s | %-5s\n", "ID", "Date", "Route", "Dist", "Asc", "Desc", "Time");
+  printf(" ----- | ---------- | ----------------------------------------------------------------- | ------ | ---- | ---- | ----- \n");
   while (sqlite3_step(stmt) == SQLITE_ROW) {
-    printf("%3d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
+    printf("%6d | %10s | %-65s | %6.1f | %4d | %4d | %5s\n",
            sqlite3_column_int(stmt, 0),
            sqlite3_column_text(stmt, 1),
            sqlite3_column_text(stmt, 2),
@@ -1581,7 +1581,7 @@ int export(sqlite3 *db)
            sqlite3_column_text(stmt, 6)
            );
   }
-  printf("\n-> Rides exported to file successfully");
+  printf("\n-> Rides exported to file successfully\n");
   sqlite3_finalize(stmt);
   fclose(pFile);
   return SQLITE_OK;

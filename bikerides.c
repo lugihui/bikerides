@@ -82,7 +82,7 @@ int main(void)
                        NULL);
 
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Can't open database: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Can't open database: %s\n", sqlite3_errmsg(db));
     goto cleanup;
   }
 
@@ -99,7 +99,7 @@ int main(void)
   char *create_table_err = NULL;
   rc = sqlite3_exec(db, sql_create, 0, 0, &create_table_err);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Can't create table: %s\n", create_table_err);
+    fprintf(stderr, "\n-> Can't create table: %s\n", create_table_err);
     sqlite3_free(create_table_err); // Sonst Memory-Leak
     goto cleanup;
   }
@@ -109,13 +109,13 @@ int main(void)
 
   char choice = '\0';
 
-  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
-  printf(  "==============================                  Welcome to Bikerides                  ==============================\n");
-  printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf("\n~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
+  printf(  "==============================                 Welcome to Bikerides                  ==============================\n");
+  printf(  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n");
 
   do{
-    printf("\n[N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [E]xport | [Q]uit\n");
-    printf("Enter your choice: ");
+    printf("\n   [N]ew | [U]pdate | [D]elete | [S]how | [F]ilter | [O]rder by | [A]nalytics | [I]mport | [E]xport | [Q]uit\n");
+    printf(  "   Enter your choice: ");
     scanf("%c", &choice);
     clear_input_buffer();
 
@@ -211,13 +211,13 @@ int main(void)
         }
         break;
       case 'Q':
-        printf("\nGoodbye!\n");
+        printf("\n   Goodbye!\n");
         break;
       case 'q':
-        printf("\nGoodbye!\n");
+        printf("\n   Goodbye!\n");
         break;
       default:
-        printf("Not a valid choice.\n");
+        printf("\n-> Not a valid choice.\n");
     }
   }while(choice != 'Q' && choice != 'q');
 
@@ -239,27 +239,27 @@ int insert_ride(sqlite3 *db)
   // Get data from user
   struct Ride r;
 
-  printf("Enter ride date (YYYY-MM-DD): ");
+  printf("\n   Enter ride date (YYYY-MM-DD): ");
   fgets(r.date, sizeof(r.date), stdin);
   r.date[strcspn(r.date, "\n")] = '\0';
 
-  printf("Enter route: ");
+  printf("   Enter route: ");
   fgets(r.route, sizeof(r.route), stdin);
   r.route[strcspn(r.route, "\n")] = '\0';
 
-  printf("Enter distance in kilometers: ");
+  printf("   Enter distance in kilometers: ");
   scanf("%f", &r.distance);
   clear_input_buffer();
 
-  printf("Enter ascent in meters: ");
+  printf("   Enter ascent in meters: ");
   scanf(" %d", &r.ascent);
   clear_input_buffer();
 
-  printf("Enter ascent in meters: ");
+  printf("   Enter ascent in meters: ");
   scanf(" %d", &r.descent);
   clear_input_buffer();
 
-  printf("Enter ride time (HH:MM): ");
+  printf("   Enter ride time (HH:MM): ");
   fgets(r.time, sizeof(r.time), stdin);
   r.time[strcspn(r.time, "\n")] = '\0';
 
@@ -271,7 +271,7 @@ int insert_ride(sqlite3 *db)
                           "(?, ?, ?, ?, ?, ?);";
   int rc = sqlite3_prepare_v2(db,sql_insert,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
@@ -282,7 +282,7 @@ int insert_ride(sqlite3 *db)
       sqlite3_bind_int(stmt, 4, r.ascent) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 5, r.descent) != SQLITE_OK ||
       sqlite3_bind_text(stmt, 6, r.time, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
-    fprintf(stderr, "Bind INSERT failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind INSERT failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -290,13 +290,13 @@ int insert_ride(sqlite3 *db)
   // Execute insert statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step INSERT failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step INSERT failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "New ride inserted successfully\n");
+  fprintf(stdout, "\n-> New ride inserted successfully\n");
   return SQLITE_OK;
 }
 
@@ -309,11 +309,11 @@ int update_ride(sqlite3 *db){
   int choice;
   int rc;
 
-  printf("Enter the id of the ride you want to update: ");
+  printf("\n   Enter the id of the ride you want to update: ");
   scanf("%d", &id);
   clear_input_buffer();
 
-  printf("What do you want to update:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n");
+  printf("\n   What do you want to update:\n   1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -349,7 +349,7 @@ int update_ride(sqlite3 *db){
       }
       break;
     default:
-      printf("Not a valid choice\n");
+      printf("\n-> Not a valid choice\n");
   }
   return SQLITE_OK;
 }
@@ -361,7 +361,7 @@ int update_date(sqlite3 *db, int id)
 {
   // Get new value from user
   char new_value[25];
-  printf("Enter new ride date (YYYY-MM-DD): ");
+  printf("\n   Enter new ride date (YYYY-MM-DD): ");
   fgets(new_value, sizeof(new_value), stdin);
   new_value[strcspn(new_value, "\n")] = '\0';
 
@@ -370,14 +370,14 @@ int update_date(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET date = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE date failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE date failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -385,13 +385,13 @@ int update_date(sqlite3 *db, int id)
   // Execute update date statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE date failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE date failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Date updated successfully\n");
+  fprintf(stdout, "\n-> Date updated successfully\n");
   return SQLITE_OK;
 }
 
@@ -402,7 +402,7 @@ int update_route(sqlite3 *db, int id)
 {
   // Get new value from user
   char new_value[250];
-  printf("Enter new route: ");
+  printf("\n   Enter new route: ");
   fgets(new_value, sizeof(new_value), stdin);
   new_value[strcspn(new_value, "\n")] = '\0';
 
@@ -411,14 +411,14 @@ int update_route(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET route = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE route failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE route failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -426,13 +426,13 @@ int update_route(sqlite3 *db, int id)
   // Execute update date statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE route failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE route failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Route updated successfully\n");
+  fprintf(stdout, "\n-> Route updated successfully\n");
   return SQLITE_OK;
 }
 
@@ -442,7 +442,7 @@ int update_route(sqlite3 *db, int id)
 int update_distance(sqlite3 *db, int id)
 {
   float new_value = 0.0f;
-  printf("Enter new distance in kilometers: ");
+  printf("\n   Enter new distance in kilometers: ");
   scanf("%f", &new_value);
   clear_input_buffer();
 
@@ -451,14 +451,14 @@ int update_distance(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET distance = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE distance failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_double(stmt, 1, new_value) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE distance failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -466,13 +466,13 @@ int update_distance(sqlite3 *db, int id)
   // Execute update distance statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE distance failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE distance failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Distance updated successfully\n");
+  fprintf(stdout, "\n-> Distance updated successfully\n");
   return SQLITE_OK;
 }
 
@@ -483,7 +483,7 @@ int update_ascent(sqlite3 *db, int id)
 {
   // Get data from user
   int new_value = 0;
-  printf("Enter new ascent in meters: ");
+  printf("\n   Enter new ascent in meters: ");
   scanf("%d", &new_value);
   clear_input_buffer();
 
@@ -492,14 +492,14 @@ int update_ascent(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET ascent = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_int(stmt, 1, new_value) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -507,13 +507,13 @@ int update_ascent(sqlite3 *db, int id)
   // Execute update ascent statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE ascent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Ascent updated successfully\n");
+  fprintf(stdout, "\n-> Ascent updated successfully\n");
   return SQLITE_OK;
 }
 
@@ -524,7 +524,7 @@ int update_descent(sqlite3 *db, int id)
 {
   // Get data from user
   int new_value = 0;
-  printf("Enter new descent in meters: ");
+  printf("\n   Enter new descent in meters: ");
   scanf("%d", &new_value);
   clear_input_buffer();
 
@@ -533,14 +533,14 @@ int update_descent(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET descent = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE descent failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_int(stmt, 1, new_value) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE descent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -548,13 +548,13 @@ int update_descent(sqlite3 *db, int id)
   // Execute update descent statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE descent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE descent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Descent updated successfully\n");
+  fprintf(stdout, "\n-> Descent updated successfully\n");
   return SQLITE_OK;
 }
 
@@ -565,7 +565,7 @@ int update_time(sqlite3 *db, int id)
 {
   // Get new value from user
   char new_value[15];
-  printf("Enter new time (HH:MM): ");
+  printf("\n   Enter new time (HH:MM): ");
   fgets(new_value, sizeof(new_value), stdin);
   new_value[strcspn(new_value, "\n")] = '\0';
 
@@ -574,14 +574,14 @@ int update_time(sqlite3 *db, int id)
   const char *sql_update = "UPDATE rides SET time = ? WHERE id = ?;";
   int rc = sqlite3_prepare_v2(db,sql_update,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare UPDATE time failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, new_value, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, id) != SQLITE_OK) {
-    fprintf(stderr, "Bind UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind UPDATE time failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -589,13 +589,13 @@ int update_time(sqlite3 *db, int id)
   // Execute update time statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step UPDATE time failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step UPDATE time failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Time updated successfully");
+  fprintf(stdout, "\n-> Time updated successfully");
   return SQLITE_OK;
 }
 
@@ -607,18 +607,18 @@ int delete_ride(sqlite3 *db)
   // Get Data from User
   int id = 0;
   char choice;
-  printf("Enter the id of the ride to be deleted: ");
+  printf("\n   Enter the id of the ride to be deleted: ");
   scanf("%d", &id);
   clear_input_buffer();
-  printf("Do you really want to delete ride number %d?\nEnter [y]es or [n]o: ", id);
+  printf("\n   Do you really want to delete ride number %d?\n   Enter [y]es or [n]o: ", id);
   scanf("%c", &choice);
   clear_input_buffer();
   if (choice == 'n' || choice == 'N') {
-    printf("Deletion cancelled\n");
+    printf("\n-> Deletion cancelled\n");
     return SQLITE_OK;
   }
   if (choice != 'Y' && choice != 'y' && choice != 'n' && choice != 'N') {
-    printf("Not a valid option\n");
+    printf("-> Not a valid option\n");
     return SQLITE_OK;
   }
 
@@ -634,7 +634,7 @@ int delete_ride(sqlite3 *db)
   // bind DELETE parameter
   rc = sqlite3_bind_int(stmt, 1, id);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Bind DELETE failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind DELETE failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -642,13 +642,13 @@ int delete_ride(sqlite3 *db)
   // Execute DELETE statement
   rc = sqlite3_step(stmt);
   if (rc != SQLITE_DONE) {
-    fprintf(stderr, "Step DELETE failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Step DELETE failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return rc;
   }
 
   sqlite3_finalize(stmt);
-  fprintf(stdout, "Ride deleted successfully\n");
+  fprintf(stdout, "\n-> Ride deleted successfully\n");
   return SQLITE_OK;
 }
 
@@ -692,7 +692,7 @@ int filter_rides(sqlite3 *db)
   // Get data from user
   int choice;
 
-  printf("Which filter would you like to use:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n");
+  printf("\n   Which filter would you like to use:\n   1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -728,7 +728,7 @@ int filter_rides(sqlite3 *db)
       }
       break;
     default:
-      printf("Not a valid choice\n");
+      printf("\n-> Not a valid choice\n");
   }
   return SQLITE_OK;
 }
@@ -741,10 +741,10 @@ int filter_by_date(sqlite3 *db)
   // Get data from user
   char date_min[15];
   char date_max[15];
-  printf("Enter the date minimum (YYYY:HH:MM): ");
+  printf("\n   Enter the date minimum (YYYY:HH:MM): ");
   fgets(date_min, sizeof(date_min), stdin);
   date_min[strcspn(date_min, "\n")] = '\0';
-  printf("Enter the date maximum (YYYY:HH:MM): ");
+  printf("   Enter the date maximum (YYYY:HH:MM): ");
   fgets(date_max, sizeof(date_max), stdin);
   date_max[strcspn(date_max, "\n")] = '\0';
 
@@ -753,14 +753,14 @@ int filter_by_date(sqlite3 *db)
   const char *sql_select_filter_date = "SELECT * FROM rides WHERE date > ? AND date < ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_date,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, date_min, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
       sqlite3_bind_text(stmt, 2, date_max, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter date failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -793,7 +793,7 @@ int filter_by_route(sqlite3 *db)
 {
   // Get data from user
   char route_contains[240];
-  printf("Enter part of the route (with %% as placeholder): ");
+  printf("\n   Enter part of the route (with %% as placeholder): ");
   fgets(route_contains, sizeof(route_contains), stdin);
   route_contains[strcspn(route_contains, "\n")] = '\0';
 
@@ -802,13 +802,13 @@ int filter_by_route(sqlite3 *db)
   const char *sql_select_filter_route = "SELECT * FROM rides WHERE route LIKE ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_route,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, route_contains, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter route failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -841,10 +841,10 @@ int filter_by_distance(sqlite3 *db)
   // Get data from user
   float distance_min = 0.0f;
   float distance_max = 0.0f;
-  printf("Enter the distance minimum in km: ");
+  printf("\n   Enter the distance minimum in km: ");
   scanf(" %f", &distance_min);
   clear_input_buffer();
-  printf("Enter the distance maximum in km: ");
+  printf("   Enter the distance maximum in km: ");
   scanf(" %f", &distance_max);
   clear_input_buffer();
 
@@ -853,14 +853,14 @@ int filter_by_distance(sqlite3 *db)
   const char *sql_select_filter_distance = "SELECT * FROM rides WHERE distance > ? AND distance < ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_distance,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_double(stmt, 1, distance_min) != SQLITE_OK ||
       sqlite3_bind_double(stmt, 2, distance_max) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter distance failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -893,10 +893,10 @@ int filter_by_ascent(sqlite3 *db)
   // Get data from user
   int ascent_min = 0;
   int ascent_max = 0;
-  printf("Enter the ascent minimum in km: ");
+  printf("\n   Enter the ascent minimum in km: ");
   scanf(" %d", &ascent_min);
   clear_input_buffer();
-  printf("Enter the ascent maximum in km: ");
+  printf("   Enter the ascent maximum in km: ");
   scanf(" %d", &ascent_max);
   clear_input_buffer();
 
@@ -905,14 +905,14 @@ int filter_by_ascent(sqlite3 *db)
   const char *sql_select_filter_ascent = "SELECT * FROM rides WHERE ascent > ? AND ascent < ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_ascent,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_int(stmt, 1, ascent_min) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, ascent_max) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter ascent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -945,10 +945,10 @@ int filter_by_descent(sqlite3 *db)
   // Get data from user
   int descent_min = 0;
   int descent_max = 0;
-  printf("Enter the ascent minimum in km: ");
+  printf("\n   Enter the ascent minimum in km: ");
   scanf(" %d", &descent_min);
   clear_input_buffer();
-  printf("Enter the ascent maximum in km: ");
+  printf("   Enter the ascent maximum in km: ");
   scanf(" %d", &descent_max);
   clear_input_buffer();
 
@@ -957,14 +957,14 @@ int filter_by_descent(sqlite3 *db)
   const char *sql_select_filter_descent = "SELECT * FROM rides WHERE descent > ? AND descent < ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_descent,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_int(stmt, 1, descent_min) != SQLITE_OK ||
       sqlite3_bind_int(stmt, 2, descent_max) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter descent failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -997,10 +997,10 @@ int filter_by_time(sqlite3 *db)
   // Get data from user
   char time_min[15];
   char time_max[15];
-  printf("Enter the time minimum (HH:MM): ");
+  printf("\n   Enter the time minimum (HH:MM): ");
   fgets(time_min, sizeof(time_min), stdin);
   time_min[strcspn(time_min, "\n")] = '\0';
-  printf("Enter the time maximum (HH:MM): ");
+  printf("   Enter the time maximum (HH:MM): ");
   fgets(time_max, sizeof(time_max), stdin);
   time_max[strcspn(time_max, "\n")] = '\0';
 
@@ -1009,14 +1009,14 @@ int filter_by_time(sqlite3 *db)
   const char *sql_select_filter_time = "SELECT * FROM rides WHERE time > ? AND time < ?;";
   int rc = sqlite3_prepare_v2(db,sql_select_filter_time,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
   // Bind parameters
   if (sqlite3_bind_text(stmt, 1, time_min, -1, SQLITE_TRANSIENT) != SQLITE_OK ||
       sqlite3_bind_text(stmt, 2, time_max, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
-    fprintf(stderr, "Bind SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Bind SELECT with filter time failed: %s\n", sqlite3_errmsg(db));
     sqlite3_finalize(stmt);
     return SQLITE_ERROR;
   }
@@ -1048,7 +1048,7 @@ int order_rides(sqlite3 *db)
 {
   // Get data from user
   int choice;
-  printf("Would you like to order the rides by:\n1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time?\n");
+  printf("   Would you like to order the rides by:\n   1: date, 2: route, 3: distance, 4:ascent, 5: descent 6: time?\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1084,7 +1084,7 @@ int order_rides(sqlite3 *db)
       }
       break;
     default:
-      printf("Not a valid choice\n");
+      printf("\n-> Not a valid choice\n");
   }
   return SQLITE_OK;
 }
@@ -1096,7 +1096,7 @@ int order_rides(sqlite3 *db)
 int order_by_date(sqlite3 *db)
 {
   int choice;
-  printf("1: oldest first, 2: newest first?\n");
+  printf("   1: oldest first, 2: newest first?\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1105,7 +1105,7 @@ int order_by_date(sqlite3 *db)
     const char *sql_select_order_by_date = "SELECT * FROM rides ORDER BY date ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_date,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY date ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY date ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1113,12 +1113,12 @@ int order_by_date(sqlite3 *db)
     const char *sql_select_order_by_date = "SELECT * FROM rides ORDER BY date DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_date,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY date DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY date DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by date statement
@@ -1147,7 +1147,7 @@ int order_by_date(sqlite3 *db)
 int order_by_route(sqlite3 *db)
 {
   int choice;
-  printf("a: A-Z, z: Z-A\n");
+  printf("   a: A-Z, z: Z-A\n   ");
   scanf("%c", &choice);
   clear_input_buffer();
 
@@ -1156,7 +1156,7 @@ int order_by_route(sqlite3 *db)
     const char *sql_select_order_by_route = "SELECT * FROM rides ORDER BY route ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_route,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY route ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY route ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1164,12 +1164,12 @@ int order_by_route(sqlite3 *db)
     const char *sql_select_order_by_route = "SELECT * FROM rides ORDER BY route DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_route,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY route DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY route DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by route statement
@@ -1198,7 +1198,7 @@ int order_by_route(sqlite3 *db)
 int order_by_distance(sqlite3 *db)
 {
   int choice;
-  printf("1: shortest first, 2: longest first\n");
+  printf("   1: shortest first, 2: longest first\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1207,7 +1207,7 @@ int order_by_distance(sqlite3 *db)
     const char *sql_select_order_by_distance = "SELECT * FROM rides ORDER BY distance ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_distance,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY distance ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY distance ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1215,12 +1215,12 @@ int order_by_distance(sqlite3 *db)
     const char *sql_select_order_by_distance = "SELECT * FROM rides ORDER BY distance DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_distance,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY distance DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY distance DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by distance statement
@@ -1249,7 +1249,7 @@ int order_by_distance(sqlite3 *db)
 int order_by_ascent(sqlite3 *db)
 {
   int choice;
-  printf("1: shortest first, 2: longest first\n");
+  printf("   1: shortest first, 2: longest first\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1258,7 +1258,7 @@ int order_by_ascent(sqlite3 *db)
     const char *sql_select_order_by_ascent = "SELECT * FROM rides ORDER BY ascent ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_ascent,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY ascent ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY ascent ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1266,12 +1266,12 @@ int order_by_ascent(sqlite3 *db)
     const char *sql_select_order_by_ascent = "SELECT * FROM rides ORDER BY ascent DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_ascent,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY ascent DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY ascent DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by ascent statement
@@ -1301,7 +1301,7 @@ int order_by_ascent(sqlite3 *db)
 int order_by_descent(sqlite3 *db)
 {
   int choice;
-  printf("1: shortest first, 2: longest first\n");
+  printf("   1: shortest first, 2: longest first\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1310,7 +1310,7 @@ int order_by_descent(sqlite3 *db)
     const char *sql_select_order_by_descent = "SELECT * FROM rides ORDER BY descent ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_descent,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY descent ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY descent ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1318,12 +1318,12 @@ int order_by_descent(sqlite3 *db)
     const char *sql_select_order_by_descent = "SELECT * FROM rides ORDER BY descent DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_descent,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY descent DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY descent DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by descent statement
@@ -1353,7 +1353,7 @@ int order_by_descent(sqlite3 *db)
 int order_by_time(sqlite3 *db)
 {
   int choice;
-  printf("1: shortest first, 2: longest first\n");
+  printf("   1: shortest first, 2: longest first\n   ");
   scanf("%d", &choice);
   clear_input_buffer();
 
@@ -1362,7 +1362,7 @@ int order_by_time(sqlite3 *db)
     const char *sql_select_order_by_time = "SELECT * FROM rides ORDER BY time ASC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_time,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY time ASC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY time ASC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
@@ -1370,12 +1370,12 @@ int order_by_time(sqlite3 *db)
     const char *sql_select_order_by_time = "SELECT * FROM rides ORDER BY time DESC;";
     int rc = sqlite3_prepare_v2(db,sql_select_order_by_time,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare SELECT with ORDER BY time DESC failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare SELECT with ORDER BY time DESC failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
   }
   else {
-    printf("Not a valid choice\n");
+    printf("\n-> Not a valid choice\n");
   }
 
   // Execute SELECT with order by time statement
@@ -1416,7 +1416,7 @@ int stats(sqlite3 *db)
                           "FROM rides;";
   int rc = sqlite3_prepare_v2(db,sql_stats,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT SUM failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT SUM failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
@@ -1426,9 +1426,9 @@ int stats(sqlite3 *db)
     total_descent = sqlite3_column_int(stmt, 2);
   }
   printf("\n");
-  printf("    Total distance: \t%.1f kilometers\n", total_distance);
-  printf("    Total ascent: \t%d meters\n", total_ascent);
-  printf("    Total descent: \t%d meters\n", total_descent);
+  printf("   Total distance: \t%.1f kilometers\n", total_distance);
+  printf("   Total ascent: \t%d meters\n", total_ascent);
+  printf("   Total descent: \t%d meters\n", total_descent);
   sqlite3_finalize(stmt);
   return SQLITE_OK;
 }
@@ -1439,7 +1439,7 @@ int import(sqlite3 *db)
 {
   // Get filename
   char filename[256];
-  printf("Enter filename: " );
+  printf("\n   Enter filename: " );
   fgets(filename, sizeof(filename), stdin);
   filename[strcspn(filename, "\r\n")] = '\0';
 
@@ -1447,7 +1447,7 @@ int import(sqlite3 *db)
   FILE *pFile;
   pFile = fopen(filename, "r");
   if (pFile == NULL) {
-    fprintf(stderr, "Could not open file\n");
+    fprintf(stderr, "\n-> Could not open file\n");
     return 1;
   }
 
@@ -1456,7 +1456,7 @@ int import(sqlite3 *db)
   size_t record = 0;
   struct Ride *rides = malloc(capacity * sizeof(struct Ride));
   if (rides == NULL) {
-    printf("Initial memory allocation during import failed!\n");
+    printf("\n-> Initial memory allocation during import failed!\n");
     fclose(pFile);
     return 1;
   }
@@ -1513,7 +1513,7 @@ int import(sqlite3 *db)
                             "(?, ?, ?, ?, ?, ?);";
     int rc = sqlite3_prepare_v2(db,sql_insert,-1,&stmt,0);
     if (rc != SQLITE_OK) {
-      fprintf(stderr, "Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Prepare INSERT failed: %s\n", sqlite3_errmsg(db));
       return rc;
     }
 
@@ -1524,7 +1524,7 @@ int import(sqlite3 *db)
         sqlite3_bind_int(stmt, 4, rides[i].ascent) != SQLITE_OK ||
         sqlite3_bind_int(stmt, 5, rides[i].descent) != SQLITE_OK ||
         sqlite3_bind_text(stmt, 6, rides[i].time, -1, SQLITE_TRANSIENT) != SQLITE_OK) {
-      fprintf(stderr, "Bind INSERT failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Bind INSERT failed: %s\n", sqlite3_errmsg(db));
       sqlite3_finalize(stmt);
       return SQLITE_ERROR;
     }
@@ -1532,7 +1532,7 @@ int import(sqlite3 *db)
     // Execute insert statement
     rc = sqlite3_step(stmt);
     if (rc != SQLITE_DONE) {
-      fprintf(stderr, "Step INSERT failed: %s\n", sqlite3_errmsg(db));
+      fprintf(stderr, "\n-> Step INSERT failed: %s\n", sqlite3_errmsg(db));
       sqlite3_finalize(stmt);
       return rc;
     }
@@ -1540,7 +1540,7 @@ int import(sqlite3 *db)
     sqlite3_finalize(stmt);
   }
 
-  fprintf(stdout, "New rides inserted successfully\n");
+  fprintf(stdout, "\n-> New rides inserted successfully\n");
   free(rides);
   rides = NULL;
   return SQLITE_OK;
@@ -1550,7 +1550,7 @@ int export(sqlite3 *db)
 {
   // Get filename
   char filename[256];
-  printf("Enter filename: " );
+  printf("\n   Enter filename: " );
   fgets(filename, sizeof(filename), stdin);
   filename[strcspn(filename, "\r\n")] = '\0';
 
@@ -1558,7 +1558,7 @@ int export(sqlite3 *db)
   FILE *pFile;
   pFile = fopen(filename, "w");
   if (pFile == NULL) {
-    fprintf(stderr, "Could not open file\n");
+    fprintf(stderr, "\n-> Could not open file\n");
     return 1;
   }
 
@@ -1566,7 +1566,7 @@ int export(sqlite3 *db)
   const char *sql_select_all = "SELECT * FROM rides;";
   int rc = sqlite3_prepare_v2(db,sql_select_all,-1,&stmt,0);
   if (rc != SQLITE_OK) {
-    fprintf(stderr, "Prepare SELECT all rides failed: %s\n", sqlite3_errmsg(db));
+    fprintf(stderr, "\n-> Prepare SELECT all rides failed: %s\n", sqlite3_errmsg(db));
     return rc;
   }
 
@@ -1581,7 +1581,7 @@ int export(sqlite3 *db)
            sqlite3_column_text(stmt, 6)
            );
   }
-  printf("Rides exported to file successfully");
+  printf("\n-> Rides exported to file successfully");
   sqlite3_finalize(stmt);
   fclose(pFile);
   return SQLITE_OK;

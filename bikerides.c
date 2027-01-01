@@ -211,10 +211,10 @@ int main(void)
         }
         break;
       case 'Q':
-        printf("\n   Goodbye!\n");
+        printf("\n   Goodbye!\n\n");
         break;
       case 'q':
-        printf("\n   Goodbye!\n");
+        printf("\n   Goodbye!\n\n");
         break;
       default:
         printf("\n-> Not a valid choice.\n");
